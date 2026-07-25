@@ -3,6 +3,7 @@
 #include "Cafe/HW/Latte/Core/LatteShader.h"
 #include "Cafe/HW/Latte/Core/LatteSurfaceCopy.h"
 #include "Cafe/HW/Latte/Core/LatteTexture.h"
+#include "Cafe/OS/libs/TCL/TCL.h"
 
 void LatteThread_Exit();
 
@@ -52,6 +53,16 @@ typedef struct
 
 std::queue<LatteAsyncCommand_t> LatteAsyncCommandQueue;
 
+// Pushes a command and wakes the Latte thread if it is sleeping in TCLWaitForRBData(). Without the wake the
+// command waits out the idle timeout, while GX2CopySurface's CPU path spins on its completion meanwhile
+static void LatteAsyncCommands_push(const LatteAsyncCommand_t& asyncCommand)
+{
+	swl_gpuAsyncCommands.LockWrite();
+	LatteAsyncCommandQueue.push(asyncCommand);
+	swl_gpuAsyncCommands.UnlockWrite();
+	TCL::TCLNotifyGPUWorkAvailable();
+}
+
 void LatteAsyncCommands_queueForceTextureReadback(MPTR physAddr, MPTR mipAddr, uint32 swizzle, sint32 format, sint32 width, sint32 height, sint32 depth, uint32 pitch, uint32 slice, sint32 dim, Latte::E_HWTILEMODE tilemode, sint32 aa, sint32 level)
 {
 	LatteAsyncCommand_t asyncCommand = {};
@@ -71,9 +82,7 @@ void LatteAsyncCommands_queueForceTextureReadback(MPTR physAddr, MPTR mipAddr, u
 	asyncCommand.forceTextureReadback.tilemode = tilemode;
 	asyncCommand.forceTextureReadback.aa = aa;
 	asyncCommand.forceTextureReadback.level = level;
-	swl_gpuAsyncCommands.LockWrite();
-	LatteAsyncCommandQueue.push(asyncCommand);
-	swl_gpuAsyncCommands.UnlockWrite();
+	LatteAsyncCommands_push(asyncCommand);
 }
 
 void LatteAsyncCommands_queueDeleteShader(uint64 shaderBaseHash, uint64 shaderAuxHash, LatteConst::ShaderType shaderType)
@@ -86,9 +95,7 @@ void LatteAsyncCommands_queueDeleteShader(uint64 shaderBaseHash, uint64 shaderAu
 	asyncCommand.deleteShader.shaderAuxHash = shaderAuxHash;
 	asyncCommand.deleteShader.shaderType = shaderType;
 
-	swl_gpuAsyncCommands.LockWrite();
-	LatteAsyncCommandQueue.push(asyncCommand);
-	swl_gpuAsyncCommands.UnlockWrite();
+	LatteAsyncCommands_push(asyncCommand);
 }
 
 void LatteAsyncCommand_queueTextureCopy(const LatteSurfaceCopyParam& src, const LatteSurfaceCopyParam& dst, const LatteSurfaceCopyRect& rect)
@@ -100,9 +107,7 @@ void LatteAsyncCommand_queueTextureCopy(const LatteSurfaceCopyParam& src, const 
 	asyncCommand.textureCopy.dst = dst;
 	asyncCommand.textureCopy.rect = rect;
 
-	swl_gpuAsyncCommands.LockWrite();
-	LatteAsyncCommandQueue.push(asyncCommand);
-	swl_gpuAsyncCommands.UnlockWrite();
+	LatteAsyncCommands_push(asyncCommand);
 }
 
 void LatteAsyncCommands_waitUntilAllProcessed()

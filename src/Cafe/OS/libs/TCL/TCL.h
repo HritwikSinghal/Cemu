@@ -21,6 +21,13 @@ namespace TCL
 	// called from Latte code
 	bool TCLGPUReadRBWord(uint32& cmdWord);
 	void TCLGPUNotifyNewRetirementTimestamp();
+	// blocks the calling (Latte GPU emulation) thread for at most timeoutUs microseconds, or until a
+	// producer publishes new ring buffer data or calls TCLNotifyGPUWorkAvailable(), whichever happens
+	// first. Never blocks indefinitely.
+	void TCLWaitForRBData(uint32 timeoutUs);
+	// wakes the Latte GPU thread from TCLWaitForRBData() for work that does not travel through the ring
+	// (LatteAsyncCommands). Call after the work is published. Cheap when the thread is not waiting.
+	void TCLNotifyGPUWorkAvailable();
 
 	COSModule* GetModule();
 }
