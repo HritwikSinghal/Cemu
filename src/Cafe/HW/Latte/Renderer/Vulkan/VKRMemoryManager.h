@@ -206,12 +206,6 @@ private:
 // heap style allocator with released memory being freed after the current command buffer finishes
 class VKRSynchronizedHeapAllocator
 {
-	struct TrackedAllocation
-	{
-		TrackedAllocation(CHAddr allocation) : allocation(allocation) {};
-		CHAddr allocation;
-	};
-
   public:
 	VKRSynchronizedHeapAllocator(class VKRMemoryManager* vkMemoryManager, VKR_BUFFER_TYPE bufferType, size_t minimumBufferAllocSize);
 	VKRSynchronizedHeapAllocator(const VKRSynchronizedHeapAllocator&) = delete; // disallow copy
@@ -224,6 +218,9 @@ class VKRSynchronizedHeapAllocator
 		uint32 bufferOffset;
 		uint32 size;
 		uint32 bufferIndex;
+		// the heap's own handle for this allocation, so FreeReservation() is O(1). It used to linearly search a vector of every live
+		// allocation, which made the index cache's bulk evictions (up to ~1024 frees over ~2048 live entries) quadratic
+		CHAddr heapAddr;
 	};
 
 	AllocatorReservation* AllocateBufferMemory(uint32 size, uint32 alignment);
@@ -237,7 +234,6 @@ class VKRSynchronizedHeapAllocator
 	const class VKRMemoryManager* m_vkrMemMgr;
 	VkBufferChunkedHeap m_chunkedHeap;
 	// allocations
-	std::vector<TrackedAllocation> m_activeAllocations;
 	MemoryPool<AllocatorReservation> m_poolAllocatorReservation{32};
 	// release queue
 	std::unordered_map<uint64, std::vector<CHAddr>> m_releaseQueue;

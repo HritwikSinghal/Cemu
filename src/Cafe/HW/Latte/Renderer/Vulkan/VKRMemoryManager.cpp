@@ -183,8 +183,8 @@ VKRSynchronizedHeapAllocator::VKRSynchronizedHeapAllocator(class VKRMemoryManage
 VKRSynchronizedHeapAllocator::AllocatorReservation* VKRSynchronizedHeapAllocator::AllocateBufferMemory(uint32 size, uint32 alignment)
 {
 	CHAddr addr = m_chunkedHeap.alloc(size, alignment);
-	m_activeAllocations.emplace_back(addr);
 	AllocatorReservation* res = m_poolAllocatorReservation.allocObj();
+	res->heapAddr = addr;
 	res->bufferIndex = addr.chunkIndex;
 	res->bufferOffset = addr.offset;
 	res->size = size;
@@ -197,10 +197,8 @@ void VKRSynchronizedHeapAllocator::FreeReservation(AllocatorReservation* uploadR
 {
 	// put the allocation on a delayed release queue for the current command buffer
 	uint64 currentCommandBufferId = VulkanRenderer::GetInstance()->GetCurrentCommandBufferId();
-	auto it = std::find_if(m_activeAllocations.begin(), m_activeAllocations.end(), [&uploadReservation](const TrackedAllocation& allocation) { return allocation.allocation.chunkIndex == uploadReservation->bufferIndex && allocation.allocation.offset == uploadReservation->bufferOffset; });
-	cemu_assert_debug(it != m_activeAllocations.end());
-	m_releaseQueue[currentCommandBufferId].emplace_back(it->allocation);
-	m_activeAllocations.erase(it);
+	cemu_assert_debug(uploadReservation->heapAddr.isValid());
+	m_releaseQueue[currentCommandBufferId].emplace_back(uploadReservation->heapAddr);
 	m_poolAllocatorReservation.freeObj(uploadReservation);
 }
 
