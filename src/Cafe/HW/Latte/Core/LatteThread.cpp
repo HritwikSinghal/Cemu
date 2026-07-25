@@ -9,6 +9,7 @@
 #include "WindowSystem.h"
 
 #include "Cafe/HW/Latte/Core/LatteBufferCache.h"
+#include "Cafe/HW/Latte/Core/LattePerformanceMonitor.h"
 
 #include "Cafe/HW/Latte/Renderer/Renderer.h"
 #include "Cafe/HW/Latte/Core/LatteTexture.h"
@@ -115,6 +116,7 @@ void LatteThread_HandleOSScreen()
 int Latte_ThreadEntry()
 {
 	SetThreadName("LatteThread");
+	LattePerformanceMonitor_resetBottleneckTimerNesting();
 	sint32 w,h;
 	WindowSystem::GetWindowPhysSize(w,h);
 
